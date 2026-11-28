@@ -15,7 +15,7 @@ const MAP_MINI_COLORS = {
 
 export const Screens = {
   app: null,
-  current: loading,
+  current: 'loading',
   lobbyTimer: null,
   prevScreen: null,
   createSel: { mapId: 'desert', mode: 'ffa', maxPlayers: 8, matchMinutes: 3 },
