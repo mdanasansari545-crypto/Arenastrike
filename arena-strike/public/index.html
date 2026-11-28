@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>ARENA STRIKE - Online Multiplayer 2D Shooter</title>
+  <meta name="description" content="ARENA STRIKE - a real-time online multiplayer 2D top-down arena shooter. Free for all and team deathmatch in your browser.">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/game.css">
+</head>
+<body>
+
+  <!-- ═══════════ GAME CANVAS ═══════════ -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ═══════════ IN-GAME HUD ═══════════ -->
+  <div id="hud" class="hidden">
+    <div id="hud-top-left">
+      <div id="hud-room">ROOM</div>
+      <div id="hud-kd"><span class="kd-k">0</span> K / <span class="kd-d">0</span> D</div>
+      <div id="hud-net"><span id="hud-ping">-- ms</span><span id="hud-fps" class="hidden"></span></div>
+    </div>
+
+    <div id="hud-top-center">
+      <div id="hud-scores"></div>
+      <div id="hud-timer">--:--</div>
+    </div>
+
+    <div id="killfeed"></div>
+
+    <div id="hud-bottom-left">
+      <div class="hp-label">HP</div>
+      <div id="hud-hp-wrap"><div id="hud-hp-fill"></div></div>
+      <div id="hud-hp-text">100</div>
+    </div>
+
+    <div id="hud-bottom-right">
+      <div id="hud-weapon-slots">
+        <button class="wslot" data-slot="1"><span class="wkey">1</span><span class="wname">TX-9</span></button>
+        <button class="wslot active" data-slot="2"><span class="wkey">2</span><span class="wname">AR</span></button>
+        <button class="wslot" data-slot="3"><span class="wkey">3</span><span class="wname">SG-8</span></button>
+        <button class="wslot" data-slot="4"><span class="wkey">4</span><span class="wname">MK-4</span></button>
+      </div>
+      <div id="hud-weapon-panel">
+        <div id="hud-weapon-name">VECTOR AR</div>
+        <div id="hud-ammo"><span id="hud-ammo-cur">30</span><span id="hud-ammo-max">/30</span></div>
+        <div id="hud-reload-bar"><div id="hud-reload-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- Scoreboard (hold TAB / press BOARD on mobile) -->
+    <div id="scoreboard" class="hidden">
+      <h3>SCOREBOARD</h3>
+      <table>
+        <thead><tr><th>#</th><th>CALLSIGN</th><th>K</th><th>D</th><th>TEAM</th></tr></thead>
+        <tbody id="scoreboard-body"></tbody>
+      </table>
+    </div>
+
+    <!-- Overlays -->
+    <div id="countdown-overlay" class="hidden">
+      <div id="countdown-label">ROUND STARTING</div>
+      <div id="countdown-num">5</div>
+    </div>
+    <div id="respawn-overlay" class="hidden">
+      <div class="respawn-title">YOU WERE ELIMINATED</div>
+      <div class="respawn-sub">REDEPLOY IN <span id="respawn-count">3</span></div>
+    </div>
+    <div id="dmg-vignette"></div>
+    <div id="lowhp-vignette"></div>
+    <div id="hitmarker"></div>
+
+    <!-- Pause overlay -->
+    <div id="pause-overlay" class="hidden">
+      <div class="panel pause-panel">
+        <h2 class="panel-title">PAUSED</h2>
+        <p class="panel-sub">The match keeps running while you are away.</p>
+        <button class="btn btn-primary btn-block" id="btn-resume">RESUME</button>
+        <button class="btn btn-ghost btn-block" id="btn-pause-help">HOW TO PLAY</button>
+        <button class="btn btn-ghost btn-block" id="btn-pause-settings">SETTINGS</button>
+        <button class="btn btn-danger btn-block" id="btn-leave">LEAVE MATCH</button>
+      </div>
+    </div>
+
+    <!-- Touch controls -->
+    <div id="touch-ui" class="hidden">
+      <div id="joy-zone-left"><div id="joy-base"><div id="joy-knob"></div></div></div>
+      <div id="touch-right">
+        <div id="touch-weapons">
+          <button class="twslot" data-slot="1">1</button>
+          <button class="twslot active" data-slot="2">2</button>
+          <button class="twslot" data-slot="3">3</button>
+          <button class="twslot" data-slot="4">4</button>
+        </div>
+        <button id="btn-reload-m">RLD</button>
+        <button id="btn-fire">FIRE</button>
+        <button id="btn-board-m">BOARD</button>
+      </div>
+      <button id="btn-pause-m">II</button>
+    </div>
+  </div>
+
+  <!-- ═══════════ SCREENS ═══════════ -->
+  <div id="screens">
+
+    <!-- 1. LOADING -->
+    <section class="screen active" id="screen-loading">
+      <div class="loading-box">
+        <img src="/assets/logo.svg" alt="ARENA STRIKE" class="logo-big pulse">
+        <h1 class="game-title">ARENA <span>STRIKE</span></h1>
+        <div class="loading-bar"><div id="loading-bar-fill"></div></div>
+        <div id="loading-status">CONNECTING TO BATTLEFIELD SERVER...</div>
+        <div id="loading-tip">TIP: The Hellfire SG-8 shreds everything up close - keep your distance.</div>
+      </div>
+    </section>
+
+    <!-- 2. PLAYER NAME ENTRY -->
+    <section class="screen" id="screen-name">
+      <div class="panel name-panel">
+        <div class="mini-logo"><img src="/assets/favicon.svg" alt=""></div>
+        <h2 class="panel-title">CHOOSE YOUR CALLSIGN</h2>
+        <p class="panel-sub">This is how other operators will see you on the battlefield.</p>
+        <input id="name-input" type="text" maxlength="14" placeholder="e.g. GhostReaper" autocomplete="off" spellcheck="false">
+        <div id="name-error" class="field-error"></div>
+        <button class="btn btn-primary btn-block" id="btn-name-start">ENTER THE ARENA</button>
+      </div>
+    </section>
+
+    <!-- 3. MAIN MENU -->
+    <section class="screen" id="screen-menu">
+      <div class="menu-layout">
+        <div class="menu-head">
+          <img src="/assets/logo.svg" alt="" class="logo-med">
+          <div>
+            <h1 class="game-title sm">ARENA <span>STRIKE</span></h1>
+            <div class="menu-tag">REAL-TIME MULTIPLAYER 2D ARENA COMBAT</div>
+          </div>
+        </div>
+
+        <div class="menu-player">
+          <div class="callsign-label">CALLSIGN</div>
+          <div class="callsign-row">
+            <div id="menu-name">Operator</div>
+            <button class="btn btn-tiny" id="btn-change-name">CHANGE</button>
+            <div id="menu-conn"><span class="conn-dot"></span><span id="menu-ping">-- ms</span></div>
+          </div>
+        </div>
+
+        <div class="menu-actions">
+          <div class="quick-mode" id="quick-mode">
+            <button class="mode-chip active" data-mode="ffa">FREE FOR ALL</button>
+            <button class="mode-chip" data-mode="tdm">TEAM DEATHMATCH</button>
+          </div>
+          <button class="btn btn-primary btn-xl" id="btn-quick-play">
+            <svg viewBox="0 0 24 24" class="ic"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+            QUICK MATCH
+          </button>
+          <div class="menu-row">
+            <button class="btn btn-ghost" id="btn-browse">
+              <svg viewBox="0 0 24 24" class="ic"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h12v2H3z" fill="currentColor"/></svg>
+              BROWSE ROOMS
+            </button>
+            <button class="btn btn-ghost" id="btn-create">
+              <svg viewBox="0 0 24 24" class="ic"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
+              CREATE ROOM
+            </button>
+          </div>
+          <div class="menu-row">
+            <button class="btn btn-ghost" id="btn-settings">
+              <svg viewBox="0 0 24 24" class="ic"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm9 4a7 7 0 01-.1 1.2l2 1.6-2 3.4-2.4-1a7 7 0 01-2 1.2L16 21h-4l-.4-2.6a7 7 0 01-2-1.2l-2.5 1-2-3.4 2-1.6A7 7 0 017 12a7 7 0 01.1-1.2l-2-1.6 2-3.4 2.4 1a7 7 0 012-1.2L12 3h4l.4 2.6a7 7 0 012 1.2l2.5-1 2 3.4-2 1.6c.07.4.1.8.1 1.2z" fill="currentColor"/></svg>
+              SETTINGS
+            </button>
+            <button class="btn btn-ghost" id="btn-help">
+              <svg viewBox="0 0 24 24" class="ic"><path d="M11 18h2v-2h-2v2zm1-16a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 118-8 8 8 0 01-8 8zm0-14a4 4 0 00-4 4h2a2 2 0 114 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 00-4-4z" fill="currentColor"/></svg>
+              HOW TO PLAY
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-foot">WASD MOVE &nbsp;·&nbsp; MOUSE AIM &nbsp;·&nbsp; CLICK SHOOT &nbsp;·&nbsp; R RELOAD &nbsp;·&nbsp; 1-4 WEAPONS</div>
+      </div>
+    </section>
+
+    <!-- 4. MATCHMAKING -->
+    <section class="screen" id="screen-matchmaking">
+      <div class="loading-box">
+        <div class="mm-ring"></div>
+        <h2 class="panel-title">MATCHMAKING</h2>
+        <div id="matchmaking-mode" class="panel-sub">FREE FOR ALL</div>
+        <p class="panel-sub dim">Deploying you into the best available arena...</p>
+        <button class="btn btn-ghost" id="btn-matchmaking-cancel">CANCEL</button>
+      </div>
+    </section>
+
+    <!-- 5. ROOM BROWSER (GAME LOBBY) -->
+    <section class="screen" id="screen-lobby">
+      <div class="panel wide-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">ROOM BROWSER</h2>
+          <div id="lobby-count">0 ROOMS ONLINE</div>
+        </div>
+        <div class="rooms-header">ROOM · MAP · MODE · OPERATORS · STATUS</div>
+        <div id="rooms-list" class="rooms-list"><div class="rooms-empty">No rooms yet. Create one and invite your friends.</div></div>
+        <div class="panel-actions">
+          <button class="btn btn-ghost" id="btn-lobby-back">BACK</button>
+          <button class="btn btn-primary" id="btn-lobby-refresh">REFRESH</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. ROOM CREATION -->
+    <section class="screen" id="screen-create">
+      <div class="panel wide-panel">
+        <div class="panel-head"><h2 class="panel-title">CREATE A ROOM</h2></div>
+
+        <label class="form-label">ROOM NAME</label>
+        <input id="create-name" type="text" maxlength="24" placeholder="My Arena" autocomplete="off">
+
+        <label class="form-label">MAP</label>
+        <div id="create-maps" class="map-cards">
+          <button class="map-card active" data-map="desert">
+            <canvas width="252" height="150"></canvas>
+            <span class="mc-name">DESERT ARENA</span>
+            <span class="mc-desc">Rocks, ruins and crates under a burning sky</span>
+          </button>
+          <button class="map-card" data-map="neon">
+            <canvas width="252" height="150"></canvas>
+            <span class="mc-name">NEON CITY</span>
+            <span class="mc-desc">Glowing blocks and tight night alleys</span>
+          </button>
+          <button class="map-card" data-map="base">
+            <canvas width="252" height="150"></canvas>
+            <span class="mc-name">MILITARY BASE</span>
+            <span class="mc-desc">Containers, sandbags and a central bunker</span>
+          </button>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <label class="form-label">GAME MODE</label>
+            <div class="segmented" id="create-mode">
+              <button class="seg-btn active" data-mode="ffa">FREE FOR ALL</button>
+              <button class="seg-btn" data-mode="tdm">TEAM DEATHMATCH</button>
+            </div>
+          </div>
+          <div>
+            <label class="form-label">MAX OPERATORS: <span id="create-max-val">8</span></label>
+            <input type="range" id="create-max" min="2" max="8" step="1" value="8">
+          </div>
+          <div>
+            <label class="form-label">MATCH LENGTH</label>
+            <select id="create-time">
+              <option value="2">2 minutes</option>
+              <option value="3" selected>3 minutes</option>
+              <option value="5">5 minutes</option>
+              <option value="10">10 minutes</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="panel-actions">
+          <button class="btn btn-ghost" id="btn-create-back">BACK</button>
+          <button class="btn btn-accent" id="btn-create-submit">CREATE &amp; JOIN</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. GAME LOBBY (inside a room) -->
+    <section class="screen" id="screen-room">
+      <div class="panel wide-panel">
+        <div class="panel-head">
+          <h2 class="panel-title" id="room-title">GAME LOBBY</h2>
+          <div id="room-cap">1/8</div>
+        </div>
+        <div class="room-info-row">
+          <canvas id="room-preview" width="400" height="300"></canvas>
+          <div class="room-meta">
+            <div class="room-meta-line"><span>MAP</span><b id="room-map-name">Desert Arena</b></div>
+            <div class="room-meta-line"><span>MODE</span><b id="room-mode-name">FREE FOR ALL</b></div>
+            <div class="room-meta-line"><span>MATCH</span><b id="room-match-len">3 MIN</b></div>
+            <div class="room-meta-line"><span>ROOM CODE</span><b id="room-code">-----</b></div>
+            <div id="room-status" class="room-status">WAITING FOR PLAYERS 1/2</div>
+          </div>
+        </div>
+        <div class="rooms-header">OPERATORS</div>
+        <div id="room-players-list" class="room-players"></div>
+        <div class="panel-actions">
+          <button class="btn btn-danger" id="btn-room-leave">LEAVE ROOM</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. SETTINGS -->
+    <section class="screen" id="screen-settings">
+      <div class="panel">
+        <div class="panel-head"><h2 class="panel-title">SETTINGS</h2></div>
+
+        <label class="form-label">MASTER VOLUME: <span id="set-master-val">80%</span></label>
+        <input type="range" id="set-master" min="0" max="100" value="80">
+        <label class="form-label">EFFECTS VOLUME: <span id="set-sfx-val">90%</span></label>
+        <input type="range" id="set-sfx" min="0" max="100" value="90">
+        <label class="form-label">MUSIC VOLUME: <span id="set-music-val">40%</span></label>
+        <input type="range" id="set-music" min="0" max="100" value="40">
+
+        <div class="toggle-row">
+          <label class="form-label inline">SCREEN SHAKE</label>
+          <button class="toggle active" id="set-shake"><span class="knob"></span></button>
+        </div>
+        <div class="toggle-row">
+          <label class="form-label inline">SHOW FPS</label>
+          <button class="toggle" id="set-fps"><span class="knob"></span></button>
+        </div>
+
+        <div class="panel-actions">
+          <button class="btn btn-primary" id="btn-settings-back">BACK</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. HOW TO PLAY -->
+    <section class="screen" id="screen-help">
+      <div class="panel wide-panel">
+        <div class="panel-head"><h2 class="panel-title">HOW TO PLAY</h2></div>
+        <div class="help-cols">
+          <div>
+            <h4 class="help-h">CONTROLS - PC</h4>
+            <table class="help-table">
+              <tr><td>W A S D / Arrows</td><td>Move</td></tr>
+              <tr><td>Mouse</td><td>Aim</td></tr>
+              <tr><td>Left click</td><td>Shoot</td></tr>
+              <tr><td>R</td><td>Reload</td></tr>
+              <tr><td>1 - 4</td><td>Switch weapon</td></tr>
+              <tr><td>Tab (hold)</td><td>Scoreboard</td></tr>
+              <tr><td>ESC</td><td>Pause menu</td></tr>
+            </table>
+            <h4 class="help-h">CONTROLS - MOBILE</h4>
+            <table class="help-table">
+              <tr><td>Left joystick</td><td>Move</td></tr>
+              <tr><td>Drag right side</td><td>Aim</td></tr>
+              <tr><td>FIRE button</td><td>Shoot</td></tr>
+              <tr><td>1-4 / RLD buttons</td><td>Weapon / reload</td></tr>
+            </table>
+          </div>
+          <div>
+            <h4 class="help-h">ARSENAL</h4>
+            <table class="help-table">
+              <tr><td>TX-9 Sidearm</td><td>Semi-auto pistol, 20 dmg</td></tr>
+              <tr><td>Vector AR</td><td>Full-auto rifle, 12 dmg</td></tr>
+              <tr><td>Hellfire SG-8</td><td>8-pellet shotgun, deadly up close</td></tr>
+              <tr><td>Longshot MK-4</td><td>Sniper, 85 dmg with laser sight</td></tr>
+            </table>
+            <h4 class="help-h">RULES</h4>
+            <p class="help-p">Free For All: everyone is your enemy. First to 25 kills or the highest score when the timer ends wins the round.</p>
+            <p class="help-p">Team Deathmatch: EMBER vs COBALT, friendly fire is off. First team to 40 kills or the higher score wins. Rounds restart automatically.</p>
+            <p class="help-p">You respawn 3 seconds after being eliminated, at the spawn point farthest from your enemies.</p>
+          </div>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-primary" id="btn-help-back">BACK</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. MATCH RESULTS -->
+    <section class="screen results-screen" id="screen-results">
+      <div class="results-bg"></div>
+      <div class="panel wide-panel results-panel">
+        <div class="trophy">
+          <svg viewBox="0 0 24 24"><path d="M17 4V2H7v2H3v3a4 4 0 004 4h.3A6 6 0 0011 14.9V17H9v3H8v2h8v-2h-1v-3h-2v-2.1A6 6 0 0016.7 11H17a4 4 0 004-4V4h-4zM5 7V6h2v3a2 2 0 01-2-2zm14 0a2 2 0 01-2 2V6h2v1z" fill="currentColor"/></svg>
+        </div>
+        <h2 class="panel-title" id="results-title">VICTORY</h2>
+        <div id="results-sub" class="panel-sub"></div>
+        <div class="results-board-header">CALLSIGN · KILLS · DEATHS · TEAM</div>
+        <div id="results-board" class="results-board"></div>
+        <div id="results-next" class="results-next">NEXT ROUND IN 8</div>
+        <div class="panel-actions">
+          <button class="btn btn-ghost" id="btn-results-stay">STAY FOR NEXT ROUND</button>
+          <button class="btn btn-danger" id="btn-results-leave">LEAVE MATCH</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <div id="toasts"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

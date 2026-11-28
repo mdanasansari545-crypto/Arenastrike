@@ -1,0 +1,13 @@
+# Render.com Blueprint - deploys ARENA STRIKE as a Web Service.
+# Render injects the PORT environment variable automatically; server.js reads it.
+services:
+  - type: web
+    name: arena-strike
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 20.11.1

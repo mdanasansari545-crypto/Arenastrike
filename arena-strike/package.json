@@ -1,0 +1,23 @@
+{
+  "name": "arena-strike",
+  "version": "1.0.0",
+  "description": "ARENA STRIKE - a real-time online multiplayer 2D top-down shooter (Node.js + Express + Socket.IO + HTML5 Canvas)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node test/multiplayer.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.7.5"
+  },
+  "license": "MIT"
+}
