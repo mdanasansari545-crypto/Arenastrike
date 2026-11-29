@@ -171,6 +171,7 @@ body::after {
 }
 #loading-status { color: var(--muted); font-size: 13px; letter-spacing: 2px; }
 #loading-tip { color: rgba(139, 163, 199, 0.6); font-size: 13px; margin-top: 22px; font-style: italic; }
+#client-ver { margin-top: 14px; font-size: 10px; letter-spacing: 2px; color: rgba(139, 163, 199, 0.45); }
 
 /* ─────────────── name entry ─────────────── */
 .name-panel { text-align: center; }

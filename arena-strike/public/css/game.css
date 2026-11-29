@@ -4,7 +4,7 @@
 
 #game-canvas {
   position: fixed; inset: 0; z-index: 1;
-  width: 100vw; height: 100vh;
+  width: 100vw; height: 100vh; height: 100dvh;
   display: block;
   cursor: crosshair;
   touch-action: none;
@@ -214,18 +214,27 @@
 }
 .pause-panel { text-align: center; }
 
-/* ── touch controls ── */
-#touch-ui { position: absolute; inset: 0; touch-action: none; overscroll-behavior: none; }
-#joy-zone-left { position: absolute; left: 0; bottom: 0; width: 45%; height: 62%; }
+/* ── touch controls ──
+   IMPORTANT: #hud has pointer-events:none (inherited by every child), and
+   only <button> elements opt back in. The joystick/aim zones are <div>s, so
+   they MUST set pointer-events:auto explicitly - without this the zones
+   never receive touches on phones (joystick invisible, drag dead). */
+#touch-ui { position: absolute; inset: 0; pointer-events: none; touch-action: none; overscroll-behavior: none; }
+#joy-zone-left { position: absolute; left: 0; bottom: 0; width: 48%; height: 80%; pointer-events: auto; touch-action: none; }
+#aim-zone-right { position: absolute; right: 0; top: 0; width: 52%; height: 100%; pointer-events: auto; touch-action: none; }
 #joy-base {
-  position: absolute; width: 124px; height: 124px;
+  position: absolute; left: 96px; top: calc(100% - 96px);
+  width: 124px; height: 124px;
   border-radius: 50%;
   background: rgba(56, 189, 248, 0.07);
   border: 2px solid rgba(56, 189, 248, 0.35);
   transform: translate(-50%, -50%);
   display: none;
+  pointer-events: none; /* the zone handles the touch, not the ring */
 }
-#joy-base.on { display: block; }
+/* Always show the idle joystick while touch controls are active */
+#touch-ui:not(.hidden) #joy-base { display: block; }
+#joy-base.on { border-color: rgba(56, 189, 248, 0.8); background: rgba(56, 189, 248, 0.12); }
 #joy-knob {
   position: absolute; left: 50%; top: 50%;
   width: 54px; height: 54px; border-radius: 50%;
@@ -233,6 +242,7 @@
   border: 2px solid rgba(186, 230, 253, 0.8);
   box-shadow: 0 0 22px rgba(56, 189, 248, 0.55);
   transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 #touch-right { position: absolute; right: 14px; bottom: 120px; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 #touch-weapons { display: flex; gap: 8px; }
@@ -296,11 +306,12 @@
   #countdown-num { font-size: 90px; }
   /* touch layout: every control gets its own fixed zone - no overlaps.
      FIRE (big, bottom-right) > RLD + BOARD to its left > weapon row above FIRE.
-     Joystick stays the untouched left half of the screen. */
-  #touch-right { position: static; display: block; gap: 0; }
-  #touch-weapons { position: absolute; right: 16px; bottom: 132px; left: auto; transform: none; gap: 6px; }
+     Joystick stays the untouched left half of the screen.
+     (reload shrunk on request: 48x30 - fire stays 96x96) */
+  #touch-right { position: static; display: block; }
+  #touch-weapons { position: absolute; right: 14px; bottom: 128px; left: auto; transform: none; gap: 6px; }
   .twslot { width: 40px; height: 40px; font-size: 15px; }
-  #btn-fire { position: absolute; right: 16px; bottom: 22px; }
-  #btn-reload-m { position: absolute; right: 130px; bottom: 48px; }
-  #btn-board-m { position: absolute; right: 130px; bottom: 96px; width: 54px; height: 26px; font-size: 10px; }
+  #btn-fire { position: absolute; right: 14px; bottom: 18px; width: 96px; height: 96px; }
+  #btn-reload-m { position: absolute; right: 122px; bottom: 30px; width: 48px; height: 30px; font-size: 11px; }
+  #btn-board-m { position: absolute; right: 122px; bottom: 72px; width: 52px; height: 26px; font-size: 10px; }
 }
