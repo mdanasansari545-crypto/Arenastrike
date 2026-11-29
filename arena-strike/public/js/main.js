@@ -139,14 +139,27 @@ const app = {
     this.net.on(EVENTS.WELCOME, ready);
     setTimeout(ready, 4000); // fallback if connection is slow
 
-    // touch mode — robust detection: coarse pointer, touch events, or touch points.
-    // Has to reach BOTH Input (joystick math) and HUD (overlay visibility).
+    // touch mode — robust detection: coarse pointer, touch points/events, or a
+    // mobile user-agent (covers Android WebView builds where pointer media
+    // queries can misreport). Has to reach BOTH Input (joystick math) and HUD
+    // (overlay visibility).
     const hasTouch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
     const coarsePointer = window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
     const finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)').matches : false;
-    this.touchMode = coarsePointer || (hasTouch && !finePointer);
+    const mobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    this.touchMode = coarsePointer || (hasTouch && !finePointer) || mobileUA;
     this.input.setTouchMode(this.touchMode);
     this.hud.setTouchMode(false); // UI enabled when a match starts
+
+    // last-resort safety net: if a REAL touch lands but detection missed it
+    // (exotic WebView), flip touch mode on from that very first tap
+    window.addEventListener('touchstart', () => {
+      if (!this.touchMode && (hasTouch || mobileUA)) {
+        this.touchMode = true;
+        this.input.setTouchMode(true);
+        this.hud.setTouchMode(this.screens.current === 'game');
+      }
+    }, { once: true, capture: true });
 
     // main loop
     this.lastFrame = performance.now();
@@ -321,4 +334,7 @@ const app = {
 };
 
 window.app = app;
-document.addEventListener('DOMContentLoaded', () => app.boot());
+document.addEventListener('DOMContentLoaded', () => {
+  console.log('ARENA STRIKE client v1.2 · mobile control fix');
+  app.boot();
+});
