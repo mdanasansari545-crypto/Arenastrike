@@ -139,10 +139,14 @@ const app = {
     this.net.on(EVENTS.WELCOME, ready);
     setTimeout(ready, 4000); // fallback if connection is slow
 
-    // touch mode
-    const coarse = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-    this.touchMode = coarse;
-    this.hud.setTouchMode(false); // enabled when a match starts
+    // touch mode — robust detection: coarse pointer, touch events, or touch points.
+    // Has to reach BOTH Input (joystick math) and HUD (overlay visibility).
+    const hasTouch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+    const coarsePointer = window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
+    const finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)').matches : false;
+    this.touchMode = coarsePointer || (hasTouch && !finePointer);
+    this.input.setTouchMode(this.touchMode);
+    this.hud.setTouchMode(false); // UI enabled when a match starts
 
     // main loop
     this.lastFrame = performance.now();
@@ -295,6 +299,7 @@ const app = {
     this.game.enterGame(room);
     this.screens.show('game');
     this.input.setGameActive(true);
+    this.input.setTouchMode(!!this.touchMode);
     this.hud.setTouchMode(!!this.touchMode);
     this.hud.hideOverlays();
     if (room.phase === PHASES.ENDED) {
