@@ -4,6 +4,7 @@
  */
 import { formatClock, esc } from '../utils.js';
 import { PHASES, COLORS } from '/shared/constants.js';
+import { WEAPONS } from '/shared/weapons.js';
 
 export const HUD = {
   app: null,
@@ -26,7 +27,13 @@ export const HUD = {
     ];
     for (const id of ids) this.els[id] = document.getElementById(id);
     this.wslots = [...document.querySelectorAll('.wslot')];
+    this.twslots = [...document.querySelectorAll('.twslot')]; // mobile touch slots
     for (const b of this.wslots) {
+      b.addEventListener('click', () => this.app.game.switchWeapon(Number(b.dataset.slot)));
+    }
+    for (const b of this.twslots) {
+      // touchstart is bound in input.js; add click as a fallback for
+      // environments where synthetic touch events get swallowed
       b.addEventListener('click', () => this.app.game.switchWeapon(Number(b.dataset.slot)));
     }
   },
@@ -150,7 +157,20 @@ export const HUD = {
       c.ammo = ammo; c.weapon = w;
       this.els['hud-ammo-cur'].textContent = ammo;
       this.els['hud-ammo-cur'].classList.toggle('low', ammo <= 4);
+      // highlight the active weapon on BOTH slot rows (desktop .wslot and
+      // mobile .twslot - on phones only the touch row is visible, so without
+      // this the weapon switch gave no visual feedback)
       for (const b of this.wslots) b.classList.toggle('active', Number(b.dataset.slot) === w);
+      for (const b of this.twslots) b.classList.toggle('active', Number(b.dataset.slot) === w);
+    }
+    // weapon name + magazine size (updates instantly on switch)
+    if (c.wname !== w) {
+      c.wname = w;
+      const def = WEAPONS[w];
+      if (def) {
+        this.els['hud-weapon-name'].textContent = def.name.toUpperCase();
+        this.els['hud-ammo-max'].textContent = `/${def.magSize}`;
+      }
     }
     // reload bar
     if (view.self.reloading) {
