@@ -2,6 +2,18 @@
  * Input - keyboard + mouse on desktop, twin virtual sticks on touch devices.
  * Exposes a live state { mx, my, aim, shooting } and fires semantic callbacks
  * (shootOnce, reload, weapon, pause, scoreboard, settingsFromPause).
+ *
+ * MOBILE FIX (v1.2):
+ * - Touch handlers live on dedicated zone elements (#joy-zone-left and
+ *   #aim-zone-right) that get `pointer-events: auto` in CSS. Previously the
+ *   zones inherited `pointer-events: none` from #hud, so touches on the
+ *   joystick zone never reached the game - the joystick never appeared and
+ *   dragging did nothing (only <button> taps worked).
+ * - The joystick base is now ALWAYS visible while touch controls are on,
+ *   parked at a home position; it jumps to your thumb wherever you touch the
+ *   left half and returns home on release.
+ * - Single-finger play: while you are not aiming on the right pad, the
+ *   operator automatically faces the direction you walk.
  */
 import { clamp } from '../utils.js';
 
@@ -83,6 +95,9 @@ export const Input = {
     if (!v) {
       this.joyId = null; this.aimId = null; this.aimActive = false;
       this.state.mx = 0; this.state.my = 0;
+    } else {
+      // park the always-visible joystick at its home spot right away
+      this.positionJoyHome();
     }
   },
 
@@ -109,25 +124,29 @@ export const Input = {
 
   _initTouch() {
     const zoneL = document.getElementById('joy-zone-left');
+    const zoneR = document.getElementById('aim-zone-right');
     const base = document.getElementById('joy-base');
     const knob = document.getElementById('joy-knob');
     const fireBtn = document.getElementById('btn-fire');
+    this._base = base;
+    this._knob = knob;
 
-    const showBase = (x, y) => {
-      base.classList.add('on');
-      base.style.left = `${x}px`;
-      base.style.top = `${y}px`;
+    const setKnob = (dx, dy) => {
+      knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
     };
-    const hideBase = () => base.classList.remove('on');
 
-    // Movement joystick (left half)
+    /* ── movement joystick (left zone) ── */
     zoneL.addEventListener('touchstart', (e) => {
       e.preventDefault();
       if (this.joyId !== null) return;
       const t = e.changedTouches[0];
       this.joyId = t.identifier;
       this.joyBase = { x: t.clientX, y: t.clientY };
-      showBase(t.clientX, t.clientY);
+      base.classList.add('on');
+      // style.left/top are relative to the ZONE, not the viewport
+      const zr = zoneL.getBoundingClientRect();
+      base.style.left = `${t.clientX - zr.left}px`;
+      base.style.top = `${t.clientY - zr.top}px`;
     }, { passive: false });
 
     zoneL.addEventListener('touchmove', (e) => {
@@ -140,9 +159,13 @@ export const Input = {
         const max = 52;
         const cd = Math.min(d, max);
         if (d > 0) { dx = (dx / d) * cd; dy = (dy / d) * cd; }
-        knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        setKnob(dx, dy);
         this.state.mx = clamp(dx / max, -1, 1);
         this.state.my = clamp(dy / max, -1, 1);
+        // single-finger play: face where you walk (aim pad wins when active)
+        if (this.aimId === null && Math.hypot(this.state.mx, this.state.my) > 0.25) {
+          this.state.aim = Math.atan2(dy, dx);
+        }
       }
     }, { passive: false });
 
@@ -151,41 +174,43 @@ export const Input = {
         if (t.identifier !== this.joyId) continue;
         this.joyId = null;
         this.state.mx = 0; this.state.my = 0;
-        knob.style.transform = 'translate(-50%, -50%)';
-        hideBase();
+        setKnob(0, 0);
+        base.classList.remove('on');
+        this.positionJoyHome();
       }
     };
     zoneL.addEventListener('touchend', endJoy);
     zoneL.addEventListener('touchcancel', endJoy);
 
-    // Aim by dragging anywhere on the right half (touch-based aiming)
-    const aimHandler = (e) => {
+    /* ── aim pad (right zone): drag to aim, relative to where you landed ── */
+    zoneR.addEventListener('touchstart', (e) => {
+      if (!this.touchMode || !this.active) return;
+      e.preventDefault();
+      if (this.aimId !== null) return;
+      const t = e.changedTouches[0];
+      this.aimId = t.identifier;
+      this.aimStart = { x: t.clientX, y: t.clientY };
+    }, { passive: false });
+
+    zoneR.addEventListener('touchmove', (e) => {
+      e.preventDefault();
       for (const t of e.changedTouches) {
         if (t.identifier !== this.aimId) continue;
         const dx = t.clientX - this.aimStart.x;
         const dy = t.clientY - this.aimStart.y;
-        if (Math.hypot(dx, dy) > 14) this.state.aim = Math.atan2(dy, dx);
+        if (Math.hypot(dx, dy) > 12) this.state.aim = Math.atan2(dy, dx);
       }
-    };
-    document.getElementById('hud').addEventListener('touchstart', (e) => {
-      if (!this.touchMode || !this.active) return;
-      for (const t of e.changedTouches) {
-        if (t.clientX < window.innerWidth * 0.5 || this.aimId !== null) continue;
-        if (t.target.closest('button') || t.target.closest('#touch-right')) continue;
-        this.aimId = t.identifier;
-        this.aimStart = { x: t.clientX, y: t.clientY };
-      }
-    }, { passive: true });
-    document.getElementById('hud').addEventListener('touchmove', aimHandler, { passive: true });
+    }, { passive: false });
+
     const endAim = (e) => {
       for (const t of e.changedTouches) {
         if (t.identifier === this.aimId) this.aimId = null;
       }
     };
-    document.getElementById('hud').addEventListener('touchend', endAim);
-    document.getElementById('hud').addEventListener('touchcancel', endAim);
+    zoneR.addEventListener('touchend', endAim);
+    zoneR.addEventListener('touchcancel', endAim);
 
-    // Dedicated FIRE button
+    /* ── dedicated FIRE button ── */
     fireBtn.addEventListener('touchstart', (e) => {
       e.preventDefault();
       this.state.shooting = true;
@@ -195,7 +220,7 @@ export const Input = {
     fireBtn.addEventListener('touchend', fireEnd);
     fireBtn.addEventListener('touchcancel', fireEnd);
 
-    // Weapon / reload / board / pause buttons
+    /* ── weapon / reload / board / pause buttons ── */
     for (const btn of document.querySelectorAll('.twslot')) {
       btn.addEventListener('touchstart', (e) => {
         e.preventDefault();
@@ -212,5 +237,26 @@ export const Input = {
     document.getElementById('btn-pause-m').addEventListener('click', () => {
       this.cb.pause && this.cb.pause();
     });
+
+    /* keep the idle joystick inside the visible area on rotate/resize */
+    window.addEventListener('resize', () => {
+      if (this.joyId === null) this.positionJoyHome();
+    });
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => { if (this.joyId === null) this.positionJoyHome(); }, 250);
+    });
+  },
+
+  /** Park the (always visible) joystick at its resting spot, bottom-left.
+   * Coordinates are ZONE-relative (the zone starts above the viewport
+   * bottom edge, so raw viewport coords would clip the ring off-screen). */
+  positionJoyHome() {
+    if (!this._base || !this._base.parentElement) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    const zr = this._base.parentElement.getBoundingClientRect();
+    const x = Math.round(Math.max(84, Math.min(w * 0.2, 116)));
+    const fromBottom = Math.round(Math.max(84, Math.min(h * 0.2, 116)));
+    this._base.style.left = `${x}px`;
+    this._base.style.top = `${Math.max(70, Math.round(zr.height - fromBottom))}px`;
   },
 };
