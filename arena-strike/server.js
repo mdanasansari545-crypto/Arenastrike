@@ -29,6 +29,14 @@ const manager = new RoomManager(io);
 setupSocketHandlers(io, manager);
 
 // Frontend + shared game modules (same rules on client and server).
+// Always revalidate client code: phones (esp. WebView APKs) otherwise keep
+// serving stale cached JS/CSS after a deploy and "old bugs" reappear.
+app.use((req, res, next) => {
+  if (req.method === 'GET' && (req.path === '/' || /\.(html|js|css)$/.test(req.path))) {
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  }
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/shared', express.static(path.join(__dirname, 'src', 'game')));
 
